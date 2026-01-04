@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Configuration (Level 2)</title>
+    <style>
+        /* 定义 Güdel 红色主题 */
+        :root {
+            --gudel-red: #CC0000; /* 主红色 */
+            --gudel-dark-red: #990000; /* 深红色/主背景色 */
+            --gudel-light-gray: #f9f9f9; /* 浅色背景 */
+            --gudel-border-color: #e0e0e0;
+        }
+
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            background-color: var(--gudel-light-gray); 
+            color: #333;
+        }
+
+        /* 顶部导航栏 */
+        .top-bar {
+            background-color: var(--gudel-dark-red);
+            color: white;
+            padding: 10px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .top-bar a {
+            color: white;
+            text-decoration: none;
+            margin-left: 20px;
+            font-weight: bold;
+        }
+        .top-bar a:hover {
+            text-decoration: underline;
+        }
+        .logo {
+            height: 30px; 
+            vertical-align: middle;
+            margin-right: 15px;
+        }
+
+        /* 主内容容器 */
+        .container {
+            padding: 20px 40px;
+        }
+
+        .header { 
+            border-bottom: 2px solid var(--gudel-red);
+            padding-bottom: 15px; 
+            margin-bottom: 30px; 
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--gudel-dark-red);
+        }
+
+        /* 配置区块样式 (卡片风格) */
+        .config-section {
+            background-color: white;
+            padding: 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+            margin-bottom: 30px;
+            border-left: 5px solid var(--gudel-red); /* 红色强调条 */
+        }
+        
+        .config-section h3 {
+            color: var(--gudel-dark-red);
+            margin-top: 0;
+            border-bottom: 1px dashed var(--gudel-border-color);
+            padding-bottom: 10px;
+            margin-bottom: 20px;
+            font-size: 1.2em;
+        }
+
+        /* 表单和输入样式 */
+        label {
+            display: inline-block;
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+            margin-right: 15px;
+        }
+        
+        input[type="text"], input[type="date"] {
+            padding: 10px;
+            border: 1px solid var(--gudel-border-color);
+            border-radius: 4px;
+            margin-right: 15px;
+            width: 250px; 
+            box-sizing: border-box;
+        }
+        
+        button {
+            background-color: var(--gudel-red); 
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            background-color: var(--gudel-dark-red);
+        }
+
+        /* 消息提示样式 */
+        .message-success {
+            background-color: #e6ffe6;
+            color: green;
+            border: 1px solid green;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        .message-default {
+            background-color: #fff9e6;
+            color: #cc9900;
+            border: 1px solid #cc9900;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+    </style>
+    
+    <script>
+        // JavaScript 函数：用于格式化日期时间 (YYYY-MM-DD HH:MM:SS)
+        function formatDateTime(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            const seconds = String(date.getSeconds()).padStart(2, '0');
+            return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+        }
+
+        // === 实时时间逻辑：使用全局 Date 对象进行递增 ===
+        
+        let systemTimeBase;
+
+        function initializeSystemTime() {
+            const timeString = document.getElementById('system_time_input').value; 
+            const parts = timeString.match(/(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})/);
+            
+            if (parts) {
+                // JavaScript 月份 (parts[2]) 是 0-11，所以需要减 1。
+                systemTimeBase = new Date(
+                    parseInt(parts[1]),     // Year
+                    parseInt(parts[2]) - 1, // Month (0-11)
+                    parseInt(parts[3]),     // Day
+                    parseInt(parts[4]),     // Hour
+                    parseInt(parts[5]),     // Minute
+                    parseInt(parts[6])      // Second
+                );
+            } else {
+                systemTimeBase = new Date();
+                console.error("Failed to parse initial system time. Falling back to local time.");
+            }
+        }
+
+        function updateCurrentTime() {
+            const timeDisplayElement = document.getElementById('current_system_time_display');
+            const timeInputElement = document.getElementById('system_time_input');
+            
+            if (!systemTimeBase) return; 
+
+            // 1. 递增全局 Date 对象 1 秒
+            systemTimeBase.setSeconds(systemTimeBase.getSeconds() + 1);
+            
+            const newTimeStr = formatDateTime(systemTimeBase);
+            
+            // 2. 更新显示文本和输入框的值
+            timeDisplayElement.innerHTML = `* Current System Time is **${newTimeStr}**. This updates the local NTP server and RTC.`;
+            timeInputElement.value = newTimeStr;
+        }
+
+        // 页面加载完成后
+        document.addEventListener('DOMContentLoaded', () => {
+            initializeSystemTime(); 
+            updateCurrentTime();    
+            setInterval(updateCurrentTime, 1000); 
+        });
+    </script>
+</head>
+<body>
+    
+    <div class="top-bar">
+        <div>
+            <span style="font-size: 1.2em;">DataBox Pro LIGHT</span>
+        </div>
+        <div>
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('report_archive') }}">Report Archive</a>
+            <a href="{{ url_for('admin_config') }}" style="text-decoration: underline;">Admin Config</a>
+            <a href="{{ url_for('logout') }}">Logout</a>
+        </div>
+    </div>
+
+    <div class="container">
+        <h2 class="header">Admin Configuration (Level 2 Access)</h2>
+
+        {% if message and 'Saved' in message %}
+            <div class="message-success">{{ message }}</div>
+        {% elif message and 'Welcome' in message %}
+            <div class="message-default">{{ message }}</div>
+        {% endif %}
+        
+        <div class="config-section">
+            <h3>1. System Time Calibration (NTP)</h3>
+            <form action="{{ url_for('admin_config') }}" method="POST">
+                <label for="system_time">New System Time:</label>
+                <input type="text" name="system_time" id="system_time_input" value="{{ current_time }}" placeholder="YYYY-MM-DD HH:MM:SS">
+                
+                <p id="current_system_time_display" style="font-size: small; color: #666; margin-top: 5px;">* Current System Time is **{{ current_time }}**. This updates the local NTP server and RTC.</p>
+                
+                <button type="submit">Calibrate/Sync Time</button>
+            </form>
+        </div>
+        
+        <div class="config-section">
+            <h3>2. Printer IP Configuration</h3>
+            <form action="{{ url_for('admin_config') }}" method="POST">
+                <label for="printer_ip">New Printer IP:</label>
+                <input type="text" name="printer_ip" value="192.168.1.100" placeholder="e.g. 192.168.1.100">
+                <p style="font-size: small; color: #666; margin-top: 5px;">* Current Configured Printer IP: 192.168.1.100</p>
+                <button type="submit">Save Changes</button>
+            </form>
+        </div>
+        
+        <div class="config-section">
+            <h3>3. System Diagnostics & Info</h3>
+            <p><strong>Admin Password Hint:</strong> <span style="font-family: monospace;">{{ admin_password }}</span> (For reference)</p>
+            <p><strong>Service Status:</strong> <span style="color: green; font-weight: bold;">OK</span> (All services running)</p>
+            <p style="font-size: small; color: #666;">(Detailed system logs would be displayed here in a real deployment).</p>
+        </div>
+        
+        <div style="text-align: center; margin-top: 40px; padding-top: 20px; border-top: 1px solid var(--gudel-border-color);">
+            <a href="{{ url_for('dashboard') }}"><button style="background-color: #6c757d;">Back to Dashboard</button></a>
+        </div>
+    </div>
+</body>
+</html>

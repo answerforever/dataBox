@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>DataBox Pro LIGHT Dashboard</title>
+    <style>
+        /* 定义 Güdel 风格的颜色变量：使用红色主题 */
+        :root {
+            --gudel-red: #CC0000; /* 主红色 (如 Güdel Logo 主色) */
+            --gudel-dark-red: #990000; /* 深红色/主背景色 */
+            --gudel-light-gray: #f8f9fa; /* 浅色背景 */
+            --gudel-border-color: #e0e0e0;
+        }
+        
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            background-color: white; /* 网页主体背景改为白色 */
+            color: #333;
+        }
+        
+        /* 顶部导航栏 */
+        .top-bar {
+            background-color: var(--gudel-dark-red); /* 深红背景 */
+            color: white;
+            padding: 10px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .top-bar a {
+            color: white;
+            text-decoration: none;
+            margin-left: 20px;
+            font-weight: bold;
+        }
+        .top-bar a:hover {
+            text-decoration: underline;
+        }
+        .logo {
+            height: 30px; 
+            vertical-align: middle;
+            margin-right: 15px;
+        }
+        
+        /* 页面内容容器 */
+        .container {
+            padding: 20px 40px;
+        }
+        
+        .header { 
+            border-bottom: 2px solid var(--gudel-dark-red); /* 红色下划线 */
+            padding-bottom: 15px; 
+            margin-bottom: 25px; 
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--gudel-dark-red);
+        }
+        
+        /* 状态信息盒优化 (使用卡片风格) */
+        .status-box { 
+            background-color: var(--gudel-light-gray); /* 保持卡片背景为浅灰色，与白色主体区分 */
+            padding: 20px; 
+            border-radius: 8px; 
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1); 
+            margin-bottom: 30px; 
+            display: flex; 
+            gap: 30px; 
+            flex-wrap: wrap; 
+        }
+        .status-item { 
+            flex: 1 1 200px; 
+            min-width: 200px; 
+            border-left: 3px solid var(--gudel-red); 
+            padding-left: 10px;
+        }
+        .status-label { 
+            font-weight: bold; 
+            color: #555; 
+            font-size: 0.9em;
+        }
+        
+        /* 状态颜色 */
+        .status-ok { color: green; font-weight: bold; }
+        .status-nok { color: var(--gudel-red); font-weight: bold; } 
+
+        /* 归档按钮样式 */
+        .archive-button-box {
+            background-color: var(--gudel-light-gray); /* 保持卡片背景为浅灰色 */
+            border: 2px solid var(--gudel-red);
+            padding: 30px;
+            border-radius: 8px;
+            text-align: center;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+        .archive-button-box a {
+            background-color: var(--gudel-red);
+            color: white;
+            border: none;
+            padding: 12px 25px;
+            font-size: 1.2em;
+            font-weight: bold;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: background-color 0.3s;
+            display: inline-block;
+        }
+        .archive-button-box a:hover {
+            background-color: var(--gudel-dark-red);
+        }
+        
+        /* --- 弹窗样式 (Login Modal) --- */
+        .modal {
+            display: none; 
+            position: fixed; 
+            z-index: 100; 
+            left: 0;
+            top: 0;
+            width: 100%;
+            height: 100%;
+            overflow: auto;
+            background-color: rgba(0,0,0,0.5); 
+            backdrop-filter: blur(3px); 
+        }
+
+        .modal-content {
+            background-color: white;
+            margin: 10% auto; 
+            padding: 30px;
+            border: 1px solid var(--gudel-red);
+            width: 350px; 
+            border-radius: 8px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+
+        .close-btn {
+            color: #aaa;
+            float: right;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .modal-content h2 {
+            color: var(--gudel-dark-red);
+            margin-bottom: 20px;
+            border-bottom: 2px solid var(--gudel-red);
+            padding-bottom: 10px;
+        }
+
+        .modal-content input[type="password"] {
+            width: calc(100% - 20px);
+            padding: 10px;
+            margin: 10px 0 20px 0;
+            display: inline-block;
+            border: 1px solid var(--gudel-border-color);
+            border-radius: 4px;
+            box-sizing: border-box;
+            text-align: center;
+        }
+
+        .modal-content button[type="submit"] {
+            width: 100%;
+            background-color: var(--gudel-red); 
+            color: white;
+            border: none;
+            padding: 10px;
+            font-size: 16px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin-bottom: 15px;
+        }
+        .modal-content button[type="submit"]:hover {
+            background-color: var(--gudel-dark-red);
+        }
+    </style>
+    <script>
+        // JavaScript 函数：用于格式化日期时间 (YYYY-MM-DD HH:MM:SS)
+        function formatDateTime(date) {
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            const hours = String(date.getHours()).padStart(2, '0');
+            const minutes = String(date.getMinutes()).padStart(2, '0');
+            const seconds = String(date.getSeconds()).padStart(2, '0');
+            return `${year}-${month}-${day} ${hours}:${minutes}:${seconds}`;
+        }
+
+        // JavaScript 函数：实时更新时间显示
+        function updateCurrentTime() {
+            // 获取时间显示元素
+            const timeDisplayElement = document.getElementById('system_time_display');
+            
+            if (timeDisplayElement) {
+                const timeString = timeDisplayElement.innerText;
+                let currentTime;
+
+                // 尝试解析时间字符串 YYYY-MM-DD HH:MM:SS
+                const parts = timeString.match(/(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})/);
+                if (parts && parts[1]) {
+                    const [datePart, timePart] = parts[1].split(' ');
+                    const [year, month, day] = datePart.split('-').map(Number);
+                    const [hour, minute, second] = timePart.split(':').map(Number);
+                    
+                    // 注意：JavaScript月份从0开始，所以要减1
+                    currentTime = new Date(year, month - 1, day, hour, minute, second);
+                } else {
+                    // 如果解析失败，则使用浏览器的当前时间作为fallback
+                    currentTime = new Date();
+                }
+
+                // 增加一秒
+                currentTime.setSeconds(currentTime.getSeconds() + 1);
+                
+                const newTimeStr = formatDateTime(currentTime);
+                
+                // 更新显示文本
+                timeDisplayElement.innerText = newTimeStr;
+            }
+        }
+
+        // 页面加载完成后，每隔 1000 毫秒 (1 秒) 调用一次 updateCurrentTime 函数
+        document.addEventListener('DOMContentLoaded', () => {
+            setInterval(updateCurrentTime, 1000);
+        });
+        
+        function viewReport(wheelId) {
+            window.location.href = '/preview_report/' + wheelId;
+        }
+    </script>
+</head>
+<body>
+    
+    <div class="top-bar">
+        <div>
+            <span style="font-size: 1.2em; font-weight: bold; color: white;">DataBox Pro LIGHT</span>
+        </div>
+        <div>
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('report_archive') }}">Report Archive</a> {% if is_admin %}
+                <a href="{{ url_for('admin_config') }}">Admin Config</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            {% else %}
+                <a href="#" class="admin-link" id="openLoginModal">Level 2 Login</a>
+            {% endif %}
+        </div>
+    </div>
+    
+    <div class="container">
+        <h2 class="header">System Status & Overview</h2>
+
+        <div class="status-box">
+            <div class="status-item"><div class="status-label">PLC Status:</div> <span class="status-ok">{{ status.PLC_Status }}</span></div>
+            <div class="status-item"><div class="status-label">Printer Status:</div> <span class="{{ 'status-ok' if 'Online' in status.Printer_Status else 'status-nok' }}">{{ status.Printer_Status }}</span></div>
+            
+            <div class="status-item"><div class="status-label">System Time:</div> <span id="system_time_display">{{ status.System_Time }}</span></div>
+            
+            <div class="status-item"><div class="status-label">Last Archive Time:</div> <span>{{ status.Last_Archive_Time }}</span></div>
+            <div class="status-item"><div class="status-label">Free Memory:</div> <span>{{ status.Free_Memory }}</span></div>
+        </div>
+
+        <h2 class="header">Latest Production Record</h2>
+        {% if latest_wheel %}
+            <div class="status-box" style="margin-bottom: 30px;">
+                <div class="status-item"><div class="status-label">Wheel ID:</div> <strong>{{ latest_wheel.wheel_id }}</strong></div>
+                <div class="status-item"><div class="status-label">Timestamp:</div> <span>{{ latest_wheel.date }}</span></div>
+                <div class="status-item"><div class="status-label">Status:</div> <span class="{{ 'status-ok' if latest_wheel.status == 'OK' else 'status-nok' }}">{{ latest_wheel.status }}</span></div>
+                <div class="status-item"><div class="status-label">Summary:</div> <span>{{ latest_wheel.raw_data }}</span></div>
+                <div class="status-item" style="flex: 1 1 100px;">
+                    <a href="{{ url_for('preview_report', wheel_id=latest_wheel.wheel_id) }}" class="button-style" style="background-color: #337ab7; margin-top: 5px;">View Report</a>
+                </div>
+            </div>
+        {% else %}
+            <p>No production data available.</p>
+        {% endif %}
+        
+        <h2 class="header">Report Archive</h2>
+        <div class="archive-button-box">
+             <p style="font-size: 1.1em; color: #555; margin-bottom: 20px;">History Record & Batch Backups</p>
+             <a href="{{ url_for('report_archive') }}">
+                 <i class="fas fa-search"></i> Search & Report Archive
+             </a>
+        </div>
+        
+    </div>
+    
+    <div id="loginModal" class="modal">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span> 
+            
+            <h2 style="font-size: 1.5em;">Level 2 Access (Admin/Tech)</h2>
+            
+            <form action="{{ url_for('login') }}" method="POST">
+                <p style="text-align: left; margin: 0; font-weight: bold; color: var(--gudel-dark-red);">Access Password:</p>
+                <input type="password" name="password" placeholder="Enter password" required>
+                <button type="submit">LOGIN</button>
+            </form>
+            
+            {% if error %}
+                <p style="color: var(--gudel-red); font-weight: bold; margin-bottom: 10px;">{{ error }}</p>
+                <script>
+                    // 如果存在错误信息，自动显示弹窗
+                    document.getElementById('loginModal').style.display = 'block';
+                </script>
+            {% endif %}
+            <p style="font-size: small; color: #666;">Hint: Password is 'Gudel_Germany'</p>
+        </div>
+    </div>
+
+    <script>
+        // --- Modal JavaScript Logic ---
+        var modal = document.getElementById("loginModal");
+        var btn = document.getElementById("openLoginModal");
+        var span = document.getElementsByClassName("close-btn")[0];
+
+        // 当用户点击链接时，打开模态框
+        if (btn) {
+            btn.onclick = function(event) {
+                event.preventDefault(); 
+                modal.style.display = "block";
+            }
+        }
+
+        // 当用户点击 (x) 时，关闭模态框
+        if (span) {
+            span.onclick = function() {
+                modal.style.display = "none";
+            }
+        }
+
+        // 当用户在模态框外部点击时，关闭它
+        window.onclick = function(event) {
+            if (event.target == modal) {
+                modal.style.display = "none";
+            }
+        }
+    </script>
+
+    <footer style="text-align: center; padding: 15px; margin-top: 30px; border-top: 1px solid var(--gudel-border-color); background-color: var(--gudel-light-gray);">
+        <p style="margin: 0; color: #666; font-size: 0.9em;">&copy; {{ current_year }} CopyRight Gudel Germany Gmbh</p>
+    </footer>
+</body>
+</html>

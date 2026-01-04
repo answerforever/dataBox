@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Report Archive</title>
+    <style>
+        /* 继承 index.html 的主要样式 */
+        :root {
+            --gudel-red: #CC0000;
+            --gudel-dark-red: #990000;
+            --gudel-light-gray: #f8f9fa;
+            --gudel-border-color: #e0e0e0;
+        }
+        
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            padding: 0; 
+            background-color: white; /* 网页主体背景改为白色 */
+            color: #333;
+        }
+        
+        /* 顶部导航栏 */
+        .top-bar {
+            background-color: var(--gudel-dark-red);
+            color: white;
+            padding: 10px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .top-bar a {
+            color: white;
+            text-decoration: none;
+            margin-left: 20px;
+            font-weight: bold;
+        }
+        .top-bar a:hover {
+            text-decoration: underline;
+        }
+        /* 页面内容容器 */
+        .container {
+            padding: 20px 40px;
+        }
+        
+        .header { 
+            border-bottom: 2px solid var(--gudel-dark-red);
+            padding-bottom: 15px; 
+            margin-bottom: 25px; 
+            font-size: 1.5em;
+            font-weight: bold;
+            color: var(--gudel-dark-red);
+        }
+        
+        /* 表格样式优化 */
+        table { 
+            width: 100%; 
+            border-collapse: collapse; 
+            background-color: white;
+            border-radius: 8px;
+            overflow: hidden; 
+            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.05);
+        }
+        th { 
+            background-color: var(--gudel-red); 
+            color: white; 
+            padding: 12px 8px; 
+            text-align: left; 
+            font-weight: normal; 
+        }
+        td { 
+            border: 1px solid var(--gudel-border-color); 
+            padding: 10px 8px; 
+            text-align: left; 
+        }
+        .clickable-row { 
+            cursor: pointer; 
+        }
+        .clickable-row:hover { 
+            background-color: #ffebeb; 
+        }
+
+        /* 搜索和分页按钮样式 */
+        button, .button-style {
+            background-color: var(--gudel-red); 
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            text-align: center;
+            text-decoration: none;
+            display: inline-block;
+            font-size: 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin: 2px;
+        }
+        button:hover, .button-style:hover {
+            background-color: var(--gudel-dark-red);
+        }
+        button:disabled {
+            background-color: #ccc;
+            cursor: not-allowed;
+        }
+        .search-form input[type="text"], .search-form input[type="date"] {
+            padding: 8px;
+            border: 1px solid var(--gudel-border-color);
+            border-radius: 4px;
+            margin-right: 10px;
+        }
+        
+        /* 状态颜色 */
+        .status-ok { color: green; font-weight: bold; }
+        .status-nok { color: var(--gudel-red); font-weight: bold; } 
+        
+        /* 批量下载区域 */
+        .bulk-download-box {
+            background-color: var(--gudel-light-gray); /* 保持卡片背景为浅灰色 */
+            border: 1px solid var(--gudel-border-color);
+            padding: 20px;
+            border-radius: 8px;
+            margin-top: 20px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+        }
+        .admin-required {
+            color: var(--gudel-dark-red);
+            font-weight: bold;
+        }
+    </style>
+    <script>
+        // 报告点击事件：跳转到预览页
+        function viewReport(wheelId) {
+            window.location.href = '/preview_report/' + wheelId;
+        }
+        
+        // 批量下载表单验证
+        function validateZipDownload(event) {
+            const startDate = document.getElementById('zip_start_date').value;
+            const endDate = document.getElementById('zip_end_date').value;
+            
+            if (!startDate || !endDate) {
+                alert('请选择 ZIP 归档的开始日期和结束日期。');
+                event.preventDefault();
+                return false;
+            }
+            return true;
+        }
+    </script>
+</head>
+<body>
+    
+    <div class="top-bar">
+        <div>
+            <span style="font-size: 1.2em; font-weight: bold; color: white;">DataBox Pro LIGHT</span>
+        </div>
+        <div>
+            <a href="{{ url_for('dashboard') }}">Dashboard</a>
+            <a href="{{ url_for('report_archive') }}">Report Archive</a>
+            {% if is_admin %}
+                <a href="{{ url_for('admin_config') }}">Admin Config</a>
+                <a href="{{ url_for('logout') }}">Logout</a>
+            {% else %}
+                {% endif %}
+        </div>
+    </div>
+    
+    <div class="container">
+        <h2 class="header">Report Archive & Search</h2>
+
+        <form method="GET" action="{{ url_for('report_archive') }}" class="search-form" style="margin-bottom: 20px;">
+            <label for="q" style="font-weight: bold;">Filter by ID/Status:</label>
+            <input type="text" id="q" name="q" placeholder="Search Wheel ID or Status..." value="{{ search_query or '' }}">
+            <label for="start_date" style="font-weight: bold;">From Date:</label>
+            <input type="date" id="start_date" name="start_date" value="{{ start_date or '' }}">
+            <label for="end_date" style="font-weight: bold;">To Date:</label>
+            <input type="date" id="end_date" name="end_date" value="{{ end_date or '' }}">
+            <button type="submit">Search</button>
+            <a href="{{ url_for('report_archive') }}" class="button-style" style="background-color: #6c757d;">Reset</a>
+        </form>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Wheel ID</th>
+                    <th>Date / Time</th>
+                    <th>Status</th>
+                    <th>Summary</th>
+                    <th style="width: 180px; text-align: center;">Actions</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for wheel in results %}
+                <tr class="clickable-row" onclick="viewReport({{ wheel.wheel_id }})">
+                    <td><strong>{{ wheel.wheel_id }}</strong></td>
+                    <td>{{ wheel.date }}</td>
+                    <td><span class="{{ 'status-ok' if wheel.status == 'OK' else 'status-nok' }}">{{ wheel.status }}</span></td>
+                    <td>{{ wheel.measurement_data }}</td>
+                    <td style="width: 180px; text-align: center;">
+                        <a href="{{ url_for('download_pdf', wheel_id=wheel.wheel_id) }}" onclick="event.stopPropagation();">Download PDF</a>
+                        |
+                        <a href="{{ url_for('reprint', wheel_id=wheel.wheel_id) }}" onclick="event.stopPropagation(); alert('Simulating PDF generation and sending to printer.')">Re-print</a>
+                    </td>
+                </tr>
+                {% endfor %}
+                {% if not results %}
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 20px; font-weight: bold; color: #666;">
+                        未找到符合搜索条件的报告记录。
+                    </td>
+                </tr>
+                {% endif %}
+            </tbody>
+        </table>
+        
+        <div style="margin-top: 25px; text-align: center;">
+            {% set search_args = {'q': search_query, 'start_date': start_date, 'end_date': end_date} %}
+            
+            {% if total_items > 0 %}
+                <p style="color: #666; margin-bottom: 10px;">Total Items: {{ total_items }}. Page {{ page }} of {{ total_pages }}</p>
+            {% endif %}
+            
+            {% if total_pages > 1 %}
+                {% if page > 1 %}
+                    <a href="{{ url_for('report_archive', page=page-1, **search_args) }}"><button>« Previous</button></a>
+                {% else %}
+                    <button disabled>« Previous</button>
+                {% endif %}
+
+                {% for p in range(1, total_pages + 1) %}
+                    {% if p == page %}
+                        <button disabled style="font-weight: bold; background-color: var(--gudel-dark-red);">{{ p }}</button>
+                    {% else %}
+                        <a href="{{ url_for('report_archive', page=p, **search_args) }}"><button>{{ p }}</button></a>
+                    {% endif %}
+                {% endfor %}
+
+                {% if page < total_pages %}
+                    <a href="{{ url_for('report_archive', page=page+1, **search_args) }}"><button>Next »</button></a>
+                {% else %}
+                    <button disabled>Next »</button>
+                {% endif %}
+            {% endif %}
+        </div>
+        
+        <div class="bulk-download-box">
+            <h3 style="margin-top: 0; color: var(--gudel-dark-red);">Bulk ZIP Archive Download</h3>
+            
+            {% if is_admin %}
+                <p>Select date range for bulk PDF report download (ZIP format).</p>
+                <form method="GET" action="{{ url_for('download_zip') }}" onsubmit="return validateZipDownload(event);" style="display: inline-block;">
+                    <label for="zip_start_date">From:</label>
+                    <input type="date" id="zip_start_date" name="start_date" required>
+                    <label for="zip_end_date">To:</label>
+                    <input type="date" id="zip_end_date" name="end_date" required>
+                    <button type="submit" style="background-color: #337ab7;">Generate & Download ZIP</button>
+                </form>
+            {% else %}
+                <p class="admin-required">Admin Access Required for Bulk ZIP Download.</p>
+                <a href="#" class="button-style" style="background-color: #ccc; cursor: not-allowed;" onclick="alert('Please login with Level 2 access to use this feature.')">Generate & Download ZIP (Locked)</a>
+            {% endif %}
+        </div>
+    </div>
+    
+    <footer style="text-align: center; padding: 15px; margin-top: 30px; border-top: 1px solid var(--gudel-border-color); background-color: var(--gudel-light-gray);">
+        <p style="margin: 0; color: #666; font-size: 0.9em;">&copy; {{ current_year }} CopyRight Gudel Germany Gmbh</p>
+    </footer>
+</body>
+</html>

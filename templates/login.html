@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Login</title>
+</head>
+<body>
+    <h2>Level 2 Access Required (Technician/Admin)</h2>
+    <form action="{{ url_for('login') }}" method="POST">
+        <p>Password:</p>
+        <input type="password" name="password" required>
+        <button type="submit">Login</button>
+    </form>
+    {% if error %}
+        <p style="color: red;">{{ error }}</p>
+    {% endif %}
+    <p>Hint: Password is 'Gudel_Germany'</p>
+    <p><a href="{{ url_for('dashboard') }}">Back to Dashboard</a></p>
+</body>
+</html>

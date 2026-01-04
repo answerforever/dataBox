@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>PDF Report Preview - {{ wheel.wheel_id }}</title>
+    <style>
+        /* 定义 Güdel 风格的颜色变量：使用红色主题 */
+        :root {
+            --gudel-red: #CC0000; 
+            --gudel-dark-red: #990000; 
+            --gudel-border-color: #ddd;
+            --gudel-light-gray: #f7f7f7; 
+        }
+
+        /* 报告基本样式 */
+        body { 
+            font-family: Arial, sans-serif; 
+            margin: 0; 
+            background-color: #f0f0f0; /* 保持浅灰色背景以模拟纸张效果 */
+            color: #333;
+        }
+        /* 模拟 A4 纸张大小，保证 PDF 渲染效果 */
+        .report-page { 
+            width: 210mm; 
+            height: 297mm; 
+            margin: 30px auto; 
+            padding: 20mm; 
+            background-color: white; /* 报告主体保持白色 */
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.5); 
+        }
+        h1 { 
+            text-align: center; 
+            color: var(--gudel-dark-red); 
+            border-bottom: 3px solid var(--gudel-red); 
+            padding-bottom: 10px; 
+            margin-bottom: 30px;
+            font-size: 24pt;
+        }
+
+        /* 报告头部信息 */
+        .report-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 30px;
+        }
+        .report-header div {
+            flex: 1;
+        }
+        .report-header .status {
+            font-size: 14pt;
+            font-weight: bold;
+            padding: 10px;
+            text-align: center;
+            border-radius: 5px;
+        }
+        .status-ok { background-color: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .status-nok { background-color: #f8d7da; color: var(--gudel-dark-red); border: 1px solid #f5c6cb; }
+        
+        /* 测量表格 */
+        .measurements-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 30px;
+            font-size: 10pt;
+        }
+        .measurements-table th, .measurements-table td {
+            border: 1px solid var(--gudel-border-color);
+            padding: 8px;
+            text-align: left;
+        }
+        .measurements-table th {
+            background-color: var(--gudel-light-gray);
+            font-weight: bold;
+        }
+        .result-pass { color: green; font-weight: bold; }
+        .result-fail { color: var(--gudel-dark-red); font-weight: bold; }
+
+        /* 底部信息 */
+        .footer-info {
+            margin-top: 40px;
+            border-top: 1px solid var(--gudel-border-color);
+            padding-top: 20px;
+            font-size: 8pt;
+        }
+        
+        /* 按钮样式 (仅在浏览器预览时显示) */
+        button {
+            background-color: var(--gudel-red); 
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 14px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            margin: 5px;
+        }
+        button:hover {
+            background-color: var(--gudel-dark-red);
+        }
+
+        /* PDF 导出专用样式 */
+        {% if is_pdf_export %}
+        .report-page { 
+            box-shadow: none; 
+            margin: 0;
+            padding: 15mm;
+            width: auto;
+            height: auto;
+            font-size: 10pt; /* 减小字体以适应打印 */
+        }
+        .report-header { margin-bottom: 20px; }
+        .measurements-table th, .measurements-table td { padding: 5px; }
+        .action-bar { display: none; } /* 隐藏所有按钮 */
+        /* 确保页脚在 PDF 导出时也显示 */
+        .page-footer {
+            display: block !important;
+        }
+        {% endif %}
+    </style>
+</head>
+<body>
+
+<div class="report-page">
+    <h1>Quality Inspection Report</h1>
+
+    <div class="report-header">
+        <div>
+            <p><strong>Part Name:</strong> Rail Wheel</p>
+            <p><strong>Part No:</strong> 42-R-01-M</p>
+            <p><strong>Inspection Date:</strong> {{ wheel.date }}</p>
+            <p><strong>Operator ID:</strong> OP-GUDEL-01</p>
+        </div>
+        <div style="text-align: right;">
+            <p><strong>Report No:</strong> {{ wheel.id }}</p>
+            <p><strong>Wheel ID (Unique):</strong> <span style="font-size: 16pt;">{{ wheel.wheel_id }}</span></p>
+            <p><strong>Machine ID:</strong> GUDEL-M007</p>
+        </div>
+    </div>
+    
+    <div style="text-align: center; margin-bottom: 20px;">
+        <span class="status {{ 'status-ok' if wheel.status == 'OK' else 'status-nok' }}" style="width: 50%; display: inline-block;">
+            FINAL RESULT: **{{ wheel.status }}**
+        </span>
+    </div>
+
+    <table class="measurements-table">
+        <thead>
+            <tr>
+                <th style="width: 40%;">Measurement Name</th>
+                <th style="width: 20%;">Measured Value</th>
+                <th style="width: 15%;">Tolerance</th>
+                <th style="width: 15%;">Unit</th>
+                <th style="width: 10%; text-align: center;">Result</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for measurement in wheel.measurements %}
+            <tr>
+                <td>{{ measurement.name }}</td>
+                <td>{{ measurement.value }}</td>
+                <td>{{ measurement.tolerance }}</td>
+                <td>{{ measurement.unit }}</td>
+                <td style="text-align: center;">
+                    <span class="{{ 'result-pass' if measurement.passed else 'result-fail' }}">
+                        {{ 'PASS' if measurement.passed else 'FAIL' }}
+                    </span>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+    
+    <div class="footer-info">
+        <div class="data-item"><span class="data-label" style="width: 250px;">Tolerance Check Status:</span> **{{ 'Passed' if wheel.status == 'OK' else 'Failed' }}**</div>
+        <div class="data-item"><span class="data-label" style="width: 250px;">Test Station ID:</span> TIRA-01 / NSH-02</div>
+        <div class="data-item"><span class="data-label" style="width: 250px;">Checksum (CRC32):</span> 0xABCDE{{ wheel.id }}</div>
+
+    </div>
+
+    {% if not is_pdf_export %}
+    <div class="action-bar" style="margin-top: 50px; text-align: center;"> 
+        <p style="color: #666; font-size: 0.9em;">Report generated by DataBox Pro LIGHT NTP: {{ time.strftime("%Y-%m-%d %H:%M:%S") }}</p>
+        <button onclick="window.history.back()">Back to Search Results</button>
+        <a href="{{ url_for('reprint', wheel_id=wheel.id) }}" onclick="alert('Simulating PDF generation and sending to printer.')"><button>Re-print PDF</button></a>
+        <a href="{{ url_for('download_pdf', wheel_id=wheel.id) }}"><button>Download PDF</button></a>
+    </div>
+    {% else %}
+    <div style="margin-top: 50px; text-align: center; font-size: 8pt; color: #666;">
+        Report generated by DataBox Pro LIGHT on {{ time.strftime("%Y-%m-%d %H:%M:%S") }}
+    </div>
+    {% endif %}
+
+    <div class="page-footer" style="text-align: center; padding: 15px; margin-top: 30px; border-top: 1px solid var(--gudel-border-color); font-size: 8pt; color: #666;">
+        &copy; {{ current_year }} CopyRight Gudel Germany Gmbh
+    </div>
+</div>
+
+</body>
+</html>
