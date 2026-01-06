@@ -1455,5 +1455,5 @@ if __name__ == '__main__':
     
     # 初始化测试数据（可选，根据需要取消注释）
     # init_test_data()
-    threading.Thread(target=plc_polling_loop, daemon=True).start()
+    # threading.Thread(target=plc_polling_loop, daemon=True).start()
     app.run(debug=True)

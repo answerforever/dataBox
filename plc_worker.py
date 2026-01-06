@@ -1,8 +1,20 @@
-import snap7
-from snap7.util import get_bool, set_bool
+try:
+    import snap7
+    from snap7.util import get_bool, set_bool
+    SNAP7_AVAILABLE = True
+except ImportError:
+    SNAP7_AVAILABLE = False
+    # 如果 snap7 未安装，提供占位函数
+    def get_bool(*args, **kwargs):
+        raise ImportError("snap7 library is not installed. Please install it with: pip install python-snap7")
+    
+    def set_bool(*args, **kwargs):
+        raise ImportError("snap7 library is not installed. Please install it with: pip install python-snap7")
 
 class PLCManager:
     def __init__(self, ip='192.168.0.1', db_num=100):
+        if not SNAP7_AVAILABLE:
+            raise ImportError("snap7 library is not installed. Please install it with: pip install python-snap7")
         self.client = snap7.client.Client()
         self.ip = ip
         self.db_num = db_num
