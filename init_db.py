@@ -69,6 +69,11 @@ def init_database():
         cursor.execute("ALTER TABLE measurements ADD COLUMN nominal_value TEXT")
     except sqlite3.OperationalError:
         pass
+
+    try:
+        cursor.execute("ALTER TABLE wheel ADD COLUMN file_path TEXT")
+    except sqlite3.OperationalError:
+        pass
     
     # 创建默认管理员账号（可选）
     default_username = 'admin'

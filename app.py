@@ -292,7 +292,8 @@ def plc_polling_loop():
                             'value': data.get('tread_dia_measured', ''),
                             'unit': 'mm',
                             'lower_limit': '',
-                            'upper_limit': ''
+                            'upper_limit': '',
+                            'nominal_value': data.get('tread_dia_nominal', '')
                         })
                     
                     # 轮辋宽度 (Rim Width)
@@ -303,7 +304,8 @@ def plc_polling_loop():
                             'value': data.get('rim_width_measured', ''),
                             'unit': 'mm',
                             'lower_limit': '',
-                            'upper_limit': ''
+                            'upper_limit': '',
+                            'nominal_value': data.get('rim_width_nominal', '')
                         })
                     
                     # g2_1, g2_2, g2_3
@@ -410,16 +412,19 @@ def save_pdf_to_disk(wheel_id, pdf_content):
     global LAST_ARCHIVE_TIME
     
     # 使用 wheel_id 中的日期创建模拟路径
-    date_part = wheel_id.split('-')[0]
+    # date_part = wheel_id.split('-')[0]
+    date_part = datetime.datetime.now().strftime("%Y%m%d")
     archive_dir = os.path.join(ARCHIVE_ROOT, date_part[:4], date_part[4:6], date_part[6:8])
     os.makedirs(archive_dir, exist_ok=True)
     
     file_path = os.path.join(archive_dir, f"{wheel_id}.pdf")
     # 实际项目中会写入文件，这里只模拟更新时间
-    # with open(file_path, 'wb') as f:
-    #     f.write(pdf_content)
+    with open(file_path, 'wb') as f:
+        f.write(pdf_content)
         
     LAST_ARCHIVE_TIME = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    # 更新wheel表的file_path字段
+    update_wheel_file_path(wheel_id, file_path)
     print(f"--- Action: PDF simulatedly saved to {file_path}. ---")
 
 def get_simulated_data():
@@ -618,6 +623,51 @@ def get_db():
     conn.row_factory = sqlite3.Row  # 返回字典格式的行
     return conn
 
+def update_wheel_file_path(wheel_id, file_path):
+    """
+    更新wheel表的file_path字段
+    
+    Args:
+        wheel_id: 车轮ID (字符串)
+        file_path: 文件路径 (字符串)
+    
+    Returns:
+        bool: 更新成功返回True，失败返回False
+    
+    Raises:
+        ValueError: 如果wheel_id为空
+    """
+    if not wheel_id:
+        raise ValueError("wheel_id不能为空")
+    
+    conn = get_db()
+    cursor = conn.cursor()
+    
+    try:
+        # 检查wheel_id是否存在
+        cursor.execute('SELECT id FROM wheel WHERE wheel_id = ?', (wheel_id,))
+        if not cursor.fetchone():
+            conn.close()
+            return False
+        
+        # 更新file_path字段
+        cursor.execute(
+            'UPDATE wheel SET file_path = ? WHERE wheel_id = ?',
+            (file_path, wheel_id)
+        )
+        
+        conn.commit()
+        updated_rows = cursor.rowcount
+        conn.close()
+        
+        return updated_rows > 0
+        
+    except Exception as e:
+        conn.rollback()
+        conn.close()
+        print(f"更新file_path失败: {e}")
+        raise
+
 def get_wheel_info(wheel_id):
     """
     根据wheel_id查询wheel表和measurements表，返回完整的wheel数据
@@ -647,7 +697,7 @@ def get_wheel_info(wheel_id):
     try:
         # 查询wheel表
         cursor.execute('''
-            SELECT id, wheel_id, date, first_name, surname, raw_data, created_at
+            SELECT id, wheel_id, date, first_name, surname, raw_data, created_at, file_path
             FROM wheel
             WHERE wheel_id = ?
         ''', (wheel_id,))
@@ -682,8 +732,11 @@ def get_wheel_info(wheel_id):
         date_field = wheel['date'] if wheel['date'] else wheel['created_at']
         if isinstance(date_field, str):
             date_str = date_field
+        elif date_field:
+            # 如果是datetime对象，直接格式化；如果是字符串，直接使用
+            date_str = date_field.strftime('%Y-%m-%d %H:%M:%S') if hasattr(date_field, 'strftime') else str(date_field)
         else:
-            date_str = date_field.strftime('%Y-%m-%d %H:%M:%S') if date_field else ''
+            date_str = ''
         
         # 解析raw_data（如果是JSON字符串则解析为字典）
         raw_data_dict = None
@@ -708,6 +761,7 @@ def get_wheel_info(wheel_id):
             'created_at': wheel['created_at'],
             'date': date_str,
             'status': status,
+            'file_path': wheel['file_path'] if 'file_path' in wheel else None,
             'measurement_details': measurement_details
         }
         
@@ -744,7 +798,7 @@ def getLastData():
     try:
         # 查询wheel表最近一条记录（按created_at降序排列）
         cursor.execute('''
-            SELECT id, wheel_id, date, first_name, surname, raw_data, created_at
+            SELECT id, wheel_id, date, first_name, surname, raw_data, created_at, file_path
             FROM wheel
             ORDER BY created_at DESC
             LIMIT 1
@@ -782,8 +836,11 @@ def getLastData():
         date_field = wheel['date'] if wheel['date'] else wheel['created_at']
         if isinstance(date_field, str):
             date_str = date_field
+        elif date_field:
+            # 如果是datetime对象，直接格式化；如果是字符串，直接使用
+            date_str = date_field.strftime('%Y-%m-%d %H:%M:%S') if hasattr(date_field, 'strftime') else str(date_field)
         else:
-            date_str = date_field.strftime('%Y-%m-%d %H:%M:%S') if date_field else ''
+            date_str = ''
         
         # 解析raw_data（如果是JSON字符串则解析为字典）
         raw_data_dict = None
@@ -808,6 +865,7 @@ def getLastData():
             'created_at': wheel['created_at'],
             'date': date_str,
             'status': status,
+            'file_path': wheel['file_path'] if 'file_path' in wheel else None,
             'measurement_details': measurement_details
         }
         
@@ -906,8 +964,11 @@ def page_query_report(search_query='', start_date=None, end_date=None, page=1, p
             date_field = wheel['date'] if wheel['date'] else wheel['created_at']
             if isinstance(date_field, str):
                 date_str = date_field
+            elif date_field:
+                # 如果是datetime对象，直接格式化；如果是字符串，直接使用
+                date_str = date_field.strftime('%Y-%m-%d %H:%M:%S') if hasattr(date_field, 'strftime') else str(date_field)
             else:
-                date_str = date_field.strftime('%Y-%m-%d %H:%M:%S') if date_field else ''
+                date_str = ''
             
             # 查询该wheel的所有measurements
             cursor.execute('''
@@ -1036,10 +1097,12 @@ def batch_save_wheels(wheels_data):
             return 0
         
         # 使用executemany进行批量插入
+        # 注意：显式设置created_at为本地时间，而不是使用数据库默认的CURRENT_TIMESTAMP（UTC时间）
+        local_time_str = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         cursor.executemany('''
-            INSERT INTO wheel (wheel_id, first_name, surname, date, raw_data, status)
-            VALUES (?, ?, ?, ?, ?, ?)
-        ''', insert_data)
+            INSERT INTO wheel (wheel_id, first_name, surname, date, raw_data, status, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        ''', [(row[0], row[1], row[2], row[3], row[4], row[5], local_time_str) for row in insert_data])
         
         conn.commit()
         saved_count = len(insert_data)
@@ -1109,10 +1172,12 @@ def batch_save_measurements(measurements_data):
             return 0
         
         # 使用executemany进行批量插入
+        # 注意：显式设置created_at为本地时间，而不是使用数据库默认的CURRENT_TIMESTAMP（UTC时间）
+        local_time_str = datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
         cursor.executemany('''
-            INSERT INTO measurements (wheel_id, name, value, unit, lower_limit, upper_limit, nominal_value)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
-        ''', insert_data)
+            INSERT INTO measurements (wheel_id, name, value, unit, lower_limit, upper_limit, nominal_value, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ''', [(row[0], row[1], row[2], row[3], row[4], row[5], row[6], local_time_str) for row in insert_data])
         
         conn.commit()
         saved_count = len(insert_data)
@@ -1290,6 +1355,26 @@ def download_pdf(wheel_id):
     if not wheel:
         return "Report not found", 404
 
+    # 检查是否有已存储的 PDF 文件路径
+    file_path = wheel.get('file_path')
+    if file_path and file_path.strip():
+        # 如果 file_path 有值，检查文件是否存在
+        if os.path.exists(file_path) and os.path.isfile(file_path):
+            try:
+                # 直接读取并返回已存在的 PDF 文件
+                return send_file(
+                    file_path,
+                    mimetype='application/pdf',
+                    as_attachment=True,
+                    download_name=f"Report_{wheel['wheel_id']}.pdf"
+                )
+            except Exception as e:
+                print(f"读取已存储的PDF文件失败: {e}")
+                # 如果读取失败，继续走生成流程
+                pass
+        else:
+            print(f"file_path 指定的文件不存在: {file_path}，将重新生成PDF")
+
     if not PDF_ENABLED:
         return "PDF generation is disabled. Please configure 'path_wkhtmltopdf' in app.py.", 500
 
@@ -1361,78 +1446,118 @@ def reprint(wheel_id):
 @app.route('/download_zip')
 @admin_auth_required
 def download_zip():
-    """级别 2：模拟批量 ZIP 归档下载"""
+    """级别 2：批量 ZIP 归档下载，从数据库查询并根据 file_path 压缩"""
     start_date_str = request.args.get('start_date')
     end_date_str = request.args.get('end_date')
     
     if not start_date_str or not end_date_str:
         return "Error: Start date and end date are required for ZIP download.", 400
-        
-    if not PDF_ENABLED:
-        return "PDF generation is disabled. Please configure 'path_wkhtmltopdf' in app.py.", 500
 
     print(f"--- Action: Generating ZIP archive from {start_date_str} to {end_date_str} ---")
     
-    all_data = get_simulated_data()
-    
-    # 过滤日期范围内的所有数据
-    filtered_data, _, _ = filter_and_paginate_data(
-        all_data, search_query='', start_date=start_date_str, end_date=end_date_str, page=1
-    )
-
-    if not filtered_data:
-        return f"No reports found between {start_date_str} and {end_date_str}.", 404
-
-    zip_buffer = io.BytesIO()
+    # 从数据库查询指定日期范围内的wheel数据
+    conn = get_db()
+    cursor = conn.cursor()
     
     try:
-        with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
-            # 确保 wkhtmltopdf 配置正确，否则这里会失败
-            for wheel in filtered_data:
-                # 1. 渲染 HTML 内容（PDF 专用模式）
-                rendered_html = render_template('datareport.html', 
-                                                wheel=wheel, 
-                                                time=datetime.datetime.now(),
-                                                is_pdf_export=True,
-                                                is_admin=session.get('logged_in', False),
-                                                current_year=CURRENT_YEAR)
+        # 构建WHERE条件
+        where_conditions = []
+        params = []
+        
+        # 日期筛选条件：筛选wheel表的date字段
+        if start_date_str:
+            try:
+                start_datetime = datetime.datetime.strptime(start_date_str, '%Y/%m/%d')
+                start_str = start_datetime.strftime('%Y/%m/%d')
+                # 使用SUBSTR提取日期部分进行比较
+                where_conditions.append("SUBSTR(w.date, 1, 10) >= ?")
+                params.append(start_str)
+            except ValueError:
+                pass  # 忽略无效日期
+        
+        if end_date_str:
+            try:
+                # 结束日期需要包含整天，所以加1天
+                end_datetime = datetime.datetime.strptime(end_date_str, '%Y/%m/%d') + datetime.timedelta(days=1)
+                end_str = end_datetime.strftime('%Y/%m/%d')
+                where_conditions.append("SUBSTR(w.date, 1, 10) < ?")
+                params.append(end_str)
+            except ValueError:
+                pass  # 忽略无效日期
+        
+        # 构建WHERE子句
+        where_clause = "WHERE " + " AND ".join(where_conditions) if where_conditions else ""
+        
+        # 查询所有符合条件的数据（按时间倒序）
+        query = f"""
+            SELECT w.id, w.wheel_id, w.date, w.file_path
+            FROM wheel w
+            {where_clause}
+            ORDER BY COALESCE(w.created_at, w.date) DESC
+        """
+        cursor.execute(query, params)
+        wheels = cursor.fetchall()
+        
+        if not wheels:
+            conn.close()
+            return f"No reports found between {start_date_str} and {end_date_str}.", 404
+
+        zip_buffer = io.BytesIO()
+        files_added = 0
+        
+        try:
+            with zipfile.ZipFile(zip_buffer, 'w', zipfile.ZIP_DEFLATED) as zip_file:
+                for wheel_row in wheels:
+                    wheel_id = wheel_row['wheel_id']
+                    file_path = wheel_row['file_path']
+                    date_field = wheel_row['date']
+                    
+                    # 如果 file_path 有值且文件存在，读取本地文件
+                    if file_path and file_path.strip() and os.path.exists(file_path) and os.path.isfile(file_path):
+                        try:
+                            # 读取本地PDF文件
+                            with open(file_path, 'rb') as f:
+                                pdf_binary = f.read()
+                            
+                            # 定义归档路径：data/YYYY/MM/DD/wheelID.pdf
+                            if date_field:
+                                date_part = date_field.split()[0].replace('-', '/')
+                            else:
+                                # 如果没有日期，使用当前日期
+                                date_part = datetime.datetime.now().strftime('%Y/%m/%d')
+                            
+                            archive_filename = f"data/{date_part}/{wheel_id}.pdf"
+                            
+                            # 写入 ZIP 文件
+                            zip_file.writestr(archive_filename, pdf_binary)
+                            files_added += 1
+                            print(f"已添加文件到ZIP: {file_path} -> {archive_filename}")
+                            
+                        except Exception as e:
+                            print(f"读取文件失败 {file_path}: {e}")
+                            continue
+                    else:
+                        # file_path 没有值或文件不存在，跳过
+                        if file_path:
+                            print(f"文件不存在或无效: {file_path}，跳过 wheel_id: {wheel_id}")
+                        else:
+                            print(f"wheel_id: {wheel_id} 没有 file_path，跳过")
                 
-                # 1.5. 转换图片路径为绝对路径（以便 wkhtmltopdf 能够访问）
-                rendered_html = convert_image_paths_for_pdf(rendered_html)
-                
-                # 2. 生成 PDF
-                pdf_options = {
-                    'quiet': '',
-                    'enable-local-file-access': None,  # 允许访问本地文件
-                    'no-stop-slow-scripts': None,  # 不停止慢脚本
-                    'orientation': 'Landscape',  # 设置为横向
-                    'page-size': 'A4',  # 页面大小
-                    'margin-top': '3mm',  # 最小上边距
-                    'margin-right': '3mm',  # 最小右边距
-                    'margin-bottom': '3mm',  # 最小下边距
-                    'margin-left': '3mm',  # 最小左边距
-                    'disable-smart-shrinking': None,  # 禁用智能缩放
-                }
-                pdf_binary = pdfkit.from_string(
-                    rendered_html, 
-                    False, 
-                    configuration=config,
-                    options=pdf_options
-                )
-                
-                # 3. 定义归档路径：data/YYYY/MM/DD/wheelID.pdf
-                date_part = wheel['date'].split()[0].replace('-', '/')
-                archive_filename = f"data/{date_part}/{wheel['wheel_id']}.pdf"
-                
-                # 写入 ZIP 文件
-                zip_file.writestr(archive_filename, pdf_binary)
-                
-                # 模拟归档保存 (更新 LAST_ARCHIVE_TIME)
-                save_pdf_to_disk(wheel['wheel_id'], pdf_binary)
-                
-    except IOError as e:
-        print(f"ZIP generation error: {e}")
-        return "Error: Could not generate PDFs for ZIP. Please check the 'path_wkhtmltopdf' setting in app.py.", 500
+        except Exception as e:
+            conn.close()
+            print(f"ZIP generation error: {e}")
+            return f"Error: Could not create ZIP archive. {str(e)}", 500
+        
+        finally:
+            conn.close()
+        
+        if files_added == 0:
+            return "No valid PDF files found with file_path in the specified date range.", 404
+            
+    except sqlite3.Error as e:
+        conn.close()
+        print(f"数据库查询错误: {e}")
+        return f"Error: Database query failed. {str(e)}", 500
             
     # 发送 ZIP 文件
     zip_buffer.seek(0)
